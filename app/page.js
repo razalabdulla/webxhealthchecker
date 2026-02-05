@@ -1,66 +1,138 @@
-import Image from "next/image";
-import styles from "./page.module.css";
+"use client";
+
+import { useState } from 'react';
+import styles from './page.module.css';
 
 export default function Home() {
+  const [url, setUrl] = useState('');
+  const [loading, setLoading] = useState(false);
+  const [report, setReport] = useState(null);
+  const [error, setError] = useState('');
+
+  const handleScan = async (e) => {
+    e.preventDefault();
+    if (!url) return;
+
+    setLoading(true);
+    setError('');
+    setReport(null);
+
+    try {
+      const res = await fetch('/api/scan', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ url }),
+      });
+
+      const data = await res.json();
+
+      if (data.success) {
+        setReport(data);
+      } else {
+        setError(data.error || 'Failed to scan website. Please check the URL.');
+      }
+    } catch (err) {
+      setError('An error occurred. Please try again.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
   return (
-    <div className={styles.page}>
-      <main className={styles.main}>
-        <Image
-          className={styles.logo}
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className={styles.intro}>
-          <h1>To get started, edit the page.js file.</h1>
-          <p>
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              Learning
-            </a>{" "}
-            center.
-          </p>
+    <main className={styles.main}>
+      <header className={styles.header}>
+        <div className="container">
+          <h1 className={styles.logo}>WebX <span className="text-accent">Health</span></h1>
         </div>
-        <div className={styles.ctas}>
-          <a
-            className={styles.primary}
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className={styles.logo}
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={16}
-            />
-            Deploy Now
-          </a>
-          <a
-            className={styles.secondary}
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
+      </header>
+
+      <section className={styles.hero}>
+        <div className="container">
+          {!report && !loading && (
+            <div className={styles.heroContent}>
+              <h2 className={styles.title}>
+                Is Your Website <br />
+                <span className="text-accent">Helping or Hurting</span> Business?
+              </h2>
+              <p className={styles.subtitle}>
+                Get an instant, jargon-free health report. Check Performance, Mobile, SEO, and UX in seconds.
+              </p>
+
+              <form onSubmit={handleScan} className={styles.form}>
+                <input
+                  type="text"
+                  placeholder="enter your website (e.g. example.com)"
+                  value={url}
+                  onChange={(e) => setUrl(e.target.value)}
+                  className={styles.input}
+                />
+                <button type="submit" className="btn-primary">
+                  Run Free Scan
+                </button>
+              </form>
+
+              {error && <p className={styles.error}>{error}</p>}
+            </div>
+          )}
+
+          {loading && (
+            <div className={styles.loading}>
+              <div className={styles.spinner}></div>
+              <p>Scanning {url}...</p>
+              <p className={styles.loadingSub}>Checking speed... Verifying mobile... Analyzing SEO...</p>
+            </div>
+          )}
+
+          {report && (
+            <div className={styles.report}>
+              <div className={styles.scoreContainer}>
+                <div className={styles.scoreCircle}>
+                  <span>{report.overallScore}</span>
+                  <span className={styles.scoreLabel}>Health Score</span>
+                </div>
+              </div>
+
+              <div className={styles.categories}>
+                <CategoryCard title="Performance" data={report.categories.performance} />
+                <CategoryCard title="Mobile" data={report.categories.mobile} />
+                <CategoryCard title="SEO" data={report.categories.seo} />
+                <CategoryCard title="UX Signals" data={report.categories.ux} />
+              </div>
+
+              <div className={styles.cta}>
+                <h3>Your website needs attention.</h3>
+                <p>Don't lose customers to technical issues.</p>
+                <div className={styles.leadForm}>
+                  {/* Lead Capture MVP Placeholder */}
+                  <input type="email" placeholder="Enter email to get full PDF report" className={styles.input} />
+                  <button className="btn-primary">Get Fixed</button>
+                </div>
+                <button onClick={() => setReport(null)} className={styles.retryBtn}>Scan Another Site</button>
+              </div>
+            </div>
+          )}
         </div>
-      </main>
+      </section>
+    </main>
+  );
+}
+
+function CategoryCard({ title, data }) {
+  const isGood = data.status === 'Good';
+  const isPoor = data.status === 'Poor' || data.status === 'Critical Issue';
+
+  return (
+    <div className={`card ${styles.categoryCard}`}>
+      <div className={styles.cardHeader}>
+        <h4>{title}</h4>
+        <span className={`${styles.status} ${isGood ? styles.good : isPoor ? styles.poor : styles.warn}`}>
+          {data.status}
+        </span>
+      </div>
+      <div className={styles.scoreBar}>
+        <div style={{ width: `${data.score}%` }} className={isGood ? styles.bgGood : isPoor ? styles.bgPoor : styles.bgWarn}></div>
+      </div>
+      <p className={styles.details}>{data.details}</p>
     </div>
   );
 }
